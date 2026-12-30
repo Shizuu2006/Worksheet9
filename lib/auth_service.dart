@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'services/notification_service.dart';
+
 abstract interface class AuthService {
   Future<void> signIn({required String email, required String password});
 
@@ -14,9 +16,10 @@ abstract interface class AuthService {
 }
 
 final class SupabaseAuthService implements AuthService {
-  SupabaseAuthService(this._client);
+  SupabaseAuthService(this._client, this._notificationService);
 
   final SupabaseClient _client;
+  final NotificationService _notificationService;
 
   @override
   Future<void> signIn({required String email, required String password}) async {
@@ -42,7 +45,15 @@ final class SupabaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    await _notificationService.unregisterCurrentToken();
+    try {
+      await _client.auth.signOut();
+    } on Exception {
+      _notificationService.resumeAfterFailedLogout();
+      rethrow;
+    }
+  }
 }
 
 String authErrorMessage(AuthException error) {

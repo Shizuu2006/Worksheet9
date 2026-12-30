@@ -10,6 +10,7 @@ import 'firebase_options.dart';
 import 'home_page.dart';
 import 'login_page.dart';
 import 'profile_service.dart';
+import 'services/notification_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -46,7 +47,18 @@ Future<void> main() async {
     return;
   }
 
-  runApp(KosFinderApp(client: Supabase.instance.client));
+  final client = Supabase.instance.client;
+  final notificationService = NotificationService(client);
+  try {
+    await notificationService.initialize();
+  } on Exception catch (error) {
+    runApp(FirebaseInitializationErrorApp(message: error.toString()));
+    return;
+  }
+
+  runApp(
+    KosFinderApp(client: client, notificationService: notificationService),
+  );
 }
 
 Future<void> initializeFirebaseMessaging() async {
@@ -54,17 +66,21 @@ Future<void> initializeFirebaseMessaging() async {
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
-  await FirebaseMessaging.instance.requestPermission();
 }
 
 class KosFinderApp extends StatelessWidget {
-  const KosFinderApp({required this.client, super.key});
+  const KosFinderApp({
+    required this.client,
+    required this.notificationService,
+    super.key,
+  });
 
   final SupabaseClient client;
+  final NotificationService notificationService;
 
   @override
   Widget build(BuildContext context) {
-    final authService = SupabaseAuthService(client);
+    final authService = SupabaseAuthService(client, notificationService);
     final profileService = SupabaseProfileService(client);
 
     return MaterialApp(
