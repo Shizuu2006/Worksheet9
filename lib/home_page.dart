@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'auth_service.dart';
 import 'profile_service.dart';
+import 'role_guard.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -67,14 +68,32 @@ class _HomePageState extends State<HomePage> {
             }
 
             final profile = snapshot.data!;
-            return Column(
-              mainAxisSize: MainAxisSize.min,
+            final actions = RoleGuard.actionsFor(profile.role);
+            return ListView(
+              padding: const EdgeInsets.all(20),
               children: [
-                const Text('Temukan kos yang cocok untukmu'),
+                const Text(
+                  'Temukan kos yang cocok untukmu',
+                  style: TextStyle(fontSize: 20),
+                ),
                 const SizedBox(height: 16),
                 Text('Nama: ${profile.name}'),
                 Text('Email: ${widget.email ?? '-'}'),
                 Text('Role: ${profile.role}'),
+                const SizedBox(height: 24),
+                if (actions.isEmpty)
+                  const Text('Role tidak dikenali. Menu dibatasi.')
+                else ...[
+                  for (final action in actions)
+                    Card(
+                      child: ListTile(
+                        key: Key('home-action-${action.name}'),
+                        leading: Icon(_iconFor(action)),
+                        title: Text(_labelFor(action)),
+                        onTap: () => _showNotImplementedMessage(action),
+                      ),
+                    ),
+                ],
                 if (_errorMessage != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -87,6 +106,40 @@ class _HomePageState extends State<HomePage> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  String _labelFor(KosAction action) {
+    return switch (action) {
+      KosAction.browse => 'Daftar Kos',
+      KosAction.viewDetails => 'Detail Kos',
+      KosAction.myKos => 'My Kos',
+      KosAction.addKos => 'Tambah Kos',
+      KosAction.editKos => 'Edit Kos Milik Saya',
+      KosAction.deleteKos => 'Hapus Kos Milik Saya',
+      KosAction.manageData => 'Kelola Data',
+    };
+  }
+
+  IconData _iconFor(KosAction action) {
+    return switch (action) {
+      KosAction.browse => Icons.search,
+      KosAction.viewDetails => Icons.info_outline,
+      KosAction.myKos => Icons.home_work_outlined,
+      KosAction.addKos => Icons.add_home_work_outlined,
+      KosAction.editKos => Icons.edit_outlined,
+      KosAction.deleteKos => Icons.delete_outline,
+      KosAction.manageData => Icons.admin_panel_settings_outlined,
+    };
+  }
+
+  void _showNotImplementedMessage(KosAction action) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${_labelFor(action)} belum terhubung ke fitur data kos.',
         ),
       ),
     );

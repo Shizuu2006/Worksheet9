@@ -13,6 +13,7 @@ import 'package:kos_finder/home_page.dart';
 import 'package:kos_finder/login_page.dart';
 import 'package:kos_finder/profile_service.dart';
 import 'package:kos_finder/register_page.dart';
+import 'package:kos_finder/role_guard.dart';
 
 void main() {
   testWidgets('home page keeps the existing KosFinder content', (
@@ -35,6 +36,108 @@ void main() {
     expect(find.text('Email: learner@example.com'), findsOneWidget);
     expect(find.text('Role: seeker'), findsOneWidget);
   });
+
+  testWidgets('seeker only sees kos browsing and detail menus', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          authService: _FakeAuthService(),
+          profileService: _FakeProfileService(
+            const Profile(id: 'seeker-id', name: 'Sita', role: 'seeker'),
+          ),
+          email: 'sita@example.com',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-action-browse')), findsOneWidget);
+    expect(find.byKey(const Key('home-action-viewDetails')), findsOneWidget);
+    expect(find.byKey(const Key('home-action-myKos')), findsNothing);
+    expect(find.byKey(const Key('home-action-manageData')), findsNothing);
+  });
+
+  testWidgets('owner sees kos management menus but not admin menu', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          authService: _FakeAuthService(),
+          profileService: _FakeProfileService(
+            const Profile(id: 'owner-id', name: 'Omar', role: 'owner'),
+          ),
+          email: 'omar@example.com',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-action-myKos')), findsOneWidget);
+    expect(find.byKey(const Key('home-action-addKos')), findsOneWidget);
+    expect(find.byKey(const Key('home-action-editKos')), findsOneWidget);
+    expect(find.byKey(const Key('home-action-deleteKos')), findsOneWidget);
+    expect(find.byKey(const Key('home-action-manageData')), findsNothing);
+  });
+
+  testWidgets('admin sees manage data menu', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePage(
+          authService: _FakeAuthService(),
+          profileService: _FakeProfileService(
+            const Profile(id: 'admin-id', name: 'Admin', role: 'admin'),
+          ),
+          email: 'admin@example.com',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-action-manageData')), findsOneWidget);
+    expect(find.byKey(const Key('home-action-addKos')), findsNothing);
+  });
+
+  test(
+    'only owners can edit or delete their own kos; admins can manage all',
+    () {
+      expect(RoleGuard.actionsFor('unknown-role'), isEmpty);
+      expect(
+        RoleGuard.canEditKos(
+          role: 'owner',
+          ownerId: 'owner-1',
+          userId: 'owner-1',
+        ),
+        isTrue,
+      );
+      expect(
+        RoleGuard.canDeleteKos(
+          role: 'owner',
+          ownerId: 'owner-2',
+          userId: 'owner-1',
+        ),
+        isFalse,
+      );
+      expect(
+        RoleGuard.canEditKos(
+          role: 'seeker',
+          ownerId: 'seeker-1',
+          userId: 'seeker-1',
+        ),
+        isFalse,
+      );
+      expect(
+        RoleGuard.canDeleteKos(
+          role: 'admin',
+          ownerId: 'owner-2',
+          userId: 'admin-1',
+        ),
+        isTrue,
+      );
+    },
+  );
 
   testWidgets('logout button signs out', (WidgetTester tester) async {
     final authService = _FakeAuthService();
@@ -185,8 +288,12 @@ class _FakeAuthService implements AuthService {
 }
 
 class _FakeProfileService implements ProfileService {
+  _FakeProfileService([
+    this.profile = const Profile(id: 'user-id', name: 'Nara', role: 'seeker'),
+  ]);
+
+  final Profile profile;
+
   @override
-  Future<Profile> getCurrentProfile() async {
-    return const Profile(id: 'user-id', name: 'Nara', role: 'seeker');
-  }
+  Future<Profile> getCurrentProfile() async => profile;
 }
