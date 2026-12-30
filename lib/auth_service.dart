@@ -3,7 +3,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 abstract interface class AuthService {
   Future<void> signIn({required String email, required String password});
 
-  Future<bool> signUp({required String email, required String password});
+  Future<bool> signUp({
+    required String name,
+    required String email,
+    required String password,
+    required String role,
+  });
 
   Future<void> signOut();
 }
@@ -22,10 +27,16 @@ final class SupabaseAuthService implements AuthService {
   }
 
   @override
-  Future<bool> signUp({required String email, required String password}) async {
+  Future<bool> signUp({
+    required String name,
+    required String email,
+    required String password,
+    required String role,
+  }) async {
     final response = await _client.auth.signUp(
       email: email.trim(),
       password: password,
+      data: {'name': name.trim(), 'role': role},
     );
     return response.session != null;
   }

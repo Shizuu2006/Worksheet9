@@ -5,6 +5,7 @@ import 'auth_service.dart';
 import 'app_keys.dart';
 import 'home_page.dart';
 import 'login_page.dart';
+import 'profile_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +41,7 @@ class KosFinderApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authService = SupabaseAuthService(client);
+    final profileService = SupabaseProfileService(client);
 
     return MaterialApp(
       title: 'KosFinder',
@@ -72,7 +74,11 @@ class KosFinderApp extends StatelessWidget {
 
           return snapshot.data == null
               ? LoginPage(authService: authService)
-              : HomePage(authService: authService);
+              : HomePage(
+                  authService: authService,
+                  profileService: profileService,
+                  email: snapshot.data?.email,
+                );
         },
       ),
     );

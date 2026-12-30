@@ -14,15 +14,18 @@ class RegisterPage extends StatefulWidget {
 
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
+  String? _selectedRole;
   bool _isLoading = false;
   String? _errorMessage;
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -31,6 +34,8 @@ class _RegisterPageState extends State<RegisterPage> {
 
   Future<void> _signUp() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    final role = _selectedRole;
+    if (role == null) return;
 
     setState(() {
       _isLoading = true;
@@ -39,8 +44,10 @@ class _RegisterPageState extends State<RegisterPage> {
 
     try {
       final hasSession = await widget.authService.signUp(
+        name: _nameController.text,
         email: _emailController.text,
         password: _passwordController.text,
+        role: role,
       );
       if (!mounted) return;
 
@@ -77,6 +84,17 @@ class _RegisterPageState extends State<RegisterPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextFormField(
+                    key: const Key('register-name'),
+                    controller: _nameController,
+                    textCapitalization: TextCapitalization.words,
+                    autofillHints: const [AutofillHints.name],
+                    decoration: const InputDecoration(labelText: 'Nama'),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Nama wajib diisi.'
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
                     key: const Key('register-email'),
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -85,6 +103,28 @@ class _RegisterPageState extends State<RegisterPage> {
                     validator: (value) => value == null || value.trim().isEmpty
                         ? 'Email wajib diisi.'
                         : null,
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: const Key('register-role'),
+                    initialValue: _selectedRole,
+                    decoration: const InputDecoration(labelText: 'Role'),
+                    hint: const Text('Pilih role'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'seeker',
+                        child: Text('Pencari kos (seeker)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'owner',
+                        child: Text('Pemilik kos (owner)'),
+                      ),
+                    ],
+                    onChanged: _isLoading
+                        ? null
+                        : (value) => setState(() => _selectedRole = value),
+                    validator: (value) =>
+                        value == null ? 'Role wajib dipilih.' : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
