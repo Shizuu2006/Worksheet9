@@ -15,6 +15,7 @@ import 'services/notification_service.dart';
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  debugPrint('FCM background message received: ${message.messageId}');
 }
 
 Future<void> main() async {

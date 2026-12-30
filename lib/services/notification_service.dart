@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../app_keys.dart';
 
 class NotificationService {
   NotificationService(this._client, {FirebaseMessaging? messaging})
@@ -15,18 +18,25 @@ class NotificationService {
       _messagingOverride ?? FirebaseMessaging.instance;
   StreamSubscription<AuthState>? _authSubscription;
   StreamSubscription<String>? _tokenSubscription;
+  StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  Future<void>? _initialization;
   Future<void> _pendingWrite = Future<void>.value();
   String? _lastKnownToken;
   String? _lastSavedToken;
   bool _notificationsAllowed = false;
   bool _loggingOut = false;
 
-  Future<void> initialize() async {
+  Future<void> initialize() => _initialization ??= _initialize();
+
+  Future<void> _initialize() async {
     if (!_isSupportedPlatform) return;
 
     await requestPermission();
 
     final token = await _fetchFcmToken();
+    if (kDebugMode && token != null) {
+      debugPrint('FCM token (debug only): $token');
+    }
     _lastKnownToken = token;
     final userId = _client.auth.currentUser?.id;
     if (userId != null && token != null) {
@@ -55,6 +65,11 @@ class NotificationService {
       if (userId == null || !_notificationsAllowed || _loggingOut) return;
       _scheduleTokenSave(token, userId);
     }, onError: _reportBackgroundError);
+
+    _foregroundSubscription = FirebaseMessaging.onMessage.listen(
+      _showForegroundMessage,
+      onError: _reportBackgroundError,
+    );
   }
 
   Future<AuthorizationStatus> requestPermission() async {
@@ -216,8 +231,29 @@ class NotificationService {
     debugPrintStack(stackTrace: stackTrace);
   }
 
+  void _showForegroundMessage(RemoteMessage message) {
+    final title = message.notification?.title;
+    final body = message.notification?.body;
+    final text = [
+      title,
+      body,
+    ].whereType<String>().where((value) => value.trim().isNotEmpty).join('\n');
+    final messenger = messengerKey.currentState;
+    if (messenger == null) {
+      debugPrint('Foreground FCM arrived before ScaffoldMessenger mounted.');
+      return;
+    }
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(text.isEmpty ? 'Notifikasi baru dari KosFinder.' : text),
+      ),
+    );
+  }
+
   Future<void> dispose() async {
     await _authSubscription?.cancel();
     await _tokenSubscription?.cancel();
+    await _foregroundSubscription?.cancel();
   }
 }
