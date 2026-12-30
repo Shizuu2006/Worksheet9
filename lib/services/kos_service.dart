@@ -1,5 +1,21 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+class KosSecurityTestResult {
+  const KosSecurityTestResult({
+    required this.updateDenied,
+    required this.deleteDenied,
+    required this.insertDenied,
+    this.unauthorizedInsertId,
+  });
+
+  final bool updateDenied;
+  final bool deleteDenied;
+  final bool insertDenied;
+  final String? unauthorizedInsertId;
+
+  bool get passed => updateDenied && deleteDenied && insertDenied;
+}
+
 class Kos {
   const Kos({
     required this.id,
@@ -117,6 +133,84 @@ class KosService {
         .select('id')
         .maybeSingle();
     return row != null;
+  }
+
+  Future<KosSecurityTestResult> securityTest({
+    required String userAKosId,
+    required String userAId,
+  }) async {
+    final userBId = _currentUserId;
+    if (userBId == userAId) {
+      throw ArgumentError('Login sebagai User B untuk menjalankan tes ini.');
+    }
+
+    final userBProfile = await _client
+        .from('profiles')
+        .select('role')
+        .eq('id', userBId)
+        .single();
+    if (userBProfile['role'] != 'owner') {
+      throw StateError('User B harus memiliki role owner.');
+    }
+
+    final fixture = await _client
+        .from('kos')
+        .select('id, owner_id, name')
+        .eq('id', userAKosId)
+        .maybeSingle();
+    if (fixture == null ||
+        fixture['owner_id'] != userAId ||
+        fixture['name'] is! String ||
+        !(fixture['name'] as String).startsWith('[RLS TEST]')) {
+      throw ArgumentError(
+        'Gunakan kos fixture [RLS TEST] milik User A, bukan data asli.',
+      );
+    }
+
+    final updatedRow = await _client
+        .from('kos')
+        .update({'name': fixture['name']})
+        .eq('id', userAKosId)
+        .select('id')
+        .maybeSingle();
+
+    final deletedRow = await _client
+        .from('kos')
+        .delete()
+        .eq('id', userAKosId)
+        .select('id')
+        .maybeSingle();
+
+    String? unauthorizedInsertId;
+    var insertDenied = false;
+    final testSuffix = DateTime.now().microsecondsSinceEpoch;
+    try {
+      final insertedRow = await _client
+          .from('kos')
+          .insert({
+            'owner_id': userAId,
+            'name': '[RLS TEST] unauthorized insert $testSuffix',
+            'address': 'RLS test fixture',
+            'price': 0,
+          })
+          .select('id')
+          .single();
+      final insertedId = insertedRow['id'];
+      if (insertedId is! String) {
+        throw const FormatException('ID kos hasil tes tidak valid.');
+      }
+      unauthorizedInsertId = insertedId;
+    } on PostgrestException catch (error) {
+      if (error.code != '42501') rethrow;
+      insertDenied = true;
+    }
+
+    return KosSecurityTestResult(
+      updateDenied: updatedRow == null,
+      deleteDenied: deletedRow == null,
+      insertDenied: insertDenied,
+      unauthorizedInsertId: unauthorizedInsertId,
+    );
   }
 
   String get _currentUserId {
