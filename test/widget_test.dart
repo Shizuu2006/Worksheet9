@@ -25,6 +25,18 @@ void main() {
     expect(find.text('Temukan kos yang cocok untukmu'), findsOneWidget);
   });
 
+  testWidgets('logout button signs out', (WidgetTester tester) async {
+    final authService = _FakeAuthService();
+    await tester.pumpWidget(
+      MaterialApp(home: HomePage(authService: authService)),
+    );
+
+    await tester.tap(find.text('Keluar'));
+    await tester.pumpAndSettle();
+
+    expect(authService.signOutCalls, 1);
+  });
+
   testWidgets('login rejects empty email and password', (
     WidgetTester tester,
   ) async {
@@ -87,6 +99,7 @@ void main() {
 class _FakeAuthService implements AuthService {
   int signInCalls = 0;
   int signUpCalls = 0;
+  int signOutCalls = 0;
 
   @override
   Future<void> signIn({required String email, required String password}) async {
@@ -100,5 +113,7 @@ class _FakeAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() async {}
+  Future<void> signOut() async {
+    signOutCalls++;
+  }
 }

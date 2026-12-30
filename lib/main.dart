@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_service.dart';
+import 'app_keys.dart';
 import 'home_page.dart';
 import 'login_page.dart';
 
@@ -42,6 +43,8 @@ class KosFinderApp extends StatelessWidget {
 
     return MaterialApp(
       title: 'KosFinder',
+      navigatorKey: navigatorKey,
+      scaffoldMessengerKey: messengerKey,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
@@ -50,7 +53,7 @@ class KosFinderApp extends StatelessWidget {
         stream: client.auth.onAuthStateChange.map(
           (authState) => authState.session?.user,
         ),
-        initialData: client.auth.currentUser,
+        initialData: client.auth.currentSession?.user,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Scaffold(

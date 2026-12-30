@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'app_keys.dart';
 import 'auth_service.dart';
 import 'register_page.dart';
 
@@ -60,8 +61,7 @@ class _LoginPageState extends State<LoginPage> {
     );
 
     if (!mounted || message == null) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    messengerKey.currentState?.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
