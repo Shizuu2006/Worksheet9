@@ -1,14 +1,30 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_service.dart';
 import 'app_keys.dart';
+import 'firebase_options.dart';
 import 'home_page.dart';
 import 'login_page.dart';
 import 'profile_service.dart';
 
+@pragma('vm:entry-point')
+Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await initializeFirebaseMessaging();
+  } on Exception catch (error) {
+    runApp(FirebaseInitializationErrorApp(message: error.toString()));
+    return;
+  }
 
   const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   const supabasePublishableKey = String.fromEnvironment(
@@ -31,6 +47,14 @@ Future<void> main() async {
   }
 
   runApp(KosFinderApp(client: Supabase.instance.client));
+}
+
+Future<void> initializeFirebaseMessaging() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  await FirebaseMessaging.instance.requestPermission();
 }
 
 class KosFinderApp extends StatelessWidget {
@@ -80,6 +104,29 @@ class KosFinderApp extends StatelessWidget {
                   email: snapshot.data?.email,
                 );
         },
+      ),
+    );
+  }
+}
+
+class FirebaseInitializationErrorApp extends StatelessWidget {
+  const FirebaseInitializationErrorApp({required this.message, super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Gagal menginisialisasi Firebase:\n$message',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
       ),
     );
   }

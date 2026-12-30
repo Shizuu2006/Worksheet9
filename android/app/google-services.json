@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "867882405487",
+    "project_id": "worksheet9-kusuma-pemob",
+    "storage_bucket": "worksheet9-kusuma-pemob.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:867882405487:android:a7c9667f20917a2626c79a",
+        "android_client_info": {
+          "package_name": "com.example.course_explorer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDXiQxCz4dMqWWgv2ujv8oKMsaQNdgcIH8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:867882405487:android:eea13c0e8bed51ad26c79a",
+        "android_client_info": {
+          "package_name": "com.example.kos_finder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDXiQxCz4dMqWWgv2ujv8oKMsaQNdgcIH8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
