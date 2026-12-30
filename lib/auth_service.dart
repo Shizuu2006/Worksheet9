@@ -1,0 +1,53 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+abstract interface class AuthService {
+  Future<void> signIn({required String email, required String password});
+
+  Future<bool> signUp({required String email, required String password});
+
+  Future<void> signOut();
+}
+
+final class SupabaseAuthService implements AuthService {
+  SupabaseAuthService(this._client);
+
+  final SupabaseClient _client;
+
+  @override
+  Future<void> signIn({required String email, required String password}) async {
+    await _client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  @override
+  Future<bool> signUp({required String email, required String password}) async {
+    final response = await _client.auth.signUp(
+      email: email.trim(),
+      password: password,
+    );
+    return response.session != null;
+  }
+
+  @override
+  Future<void> signOut() => _client.auth.signOut();
+}
+
+String authErrorMessage(AuthException error) {
+  switch (error.code) {
+    case 'invalid_credentials':
+    case 'user_not_found':
+      return 'Email atau password salah.';
+    case 'email_not_confirmed':
+      return 'Email belum dikonfirmasi. Periksa kotak masuk email.';
+    case 'user_already_exists':
+      return 'Email sudah terdaftar. Silakan masuk.';
+    case 'weak_password':
+      return 'Password terlalu lemah. Gunakan password yang lebih kuat.';
+    default:
+      return error.message.isEmpty
+          ? 'Autentikasi gagal. Silakan coba lagi.'
+          : error.message;
+  }
+}

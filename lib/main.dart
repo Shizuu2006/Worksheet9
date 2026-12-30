@@ -1,0 +1,123 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'auth_service.dart';
+import 'home_page.dart';
+import 'login_page.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+  );
+  const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  final supabaseKey = supabasePublishableKey.isNotEmpty
+      ? supabasePublishableKey
+      : supabaseAnonKey;
+  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
+    runApp(const SupabaseConfigurationRequiredApp());
+    return;
+  }
+
+  try {
+    await Supabase.initialize(url: supabaseUrl, publishableKey: supabaseKey);
+  } on Exception catch (error) {
+    runApp(SupabaseInitializationErrorApp(message: error.toString()));
+    return;
+  }
+
+  runApp(KosFinderApp(client: Supabase.instance.client));
+}
+
+class KosFinderApp extends StatelessWidget {
+  const KosFinderApp({required this.client, super.key});
+
+  final SupabaseClient client;
+
+  @override
+  Widget build(BuildContext context) {
+    final authService = SupabaseAuthService(client);
+
+    return MaterialApp(
+      title: 'KosFinder',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+        useMaterial3: true,
+      ),
+      home: StreamBuilder<User?>(
+        stream: client.auth.onAuthStateChange.map(
+          (authState) => authState.session?.user,
+        ),
+        initialData: client.auth.currentUser,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Scaffold(
+              body: Center(
+                child: Text('Gagal memeriksa sesi: ${snapshot.error}'),
+              ),
+            );
+          }
+
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              snapshot.data == null) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+
+          return snapshot.data == null
+              ? LoginPage(authService: authService)
+              : HomePage(authService: authService);
+        },
+      ),
+    );
+  }
+}
+
+class SupabaseConfigurationRequiredApp extends StatelessWidget {
+  const SupabaseConfigurationRequiredApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Konfigurasi Supabase belum tersedia. Jalankan aplikasi '
+              'dengan --dart-define=SUPABASE_URL=... dan '
+              '--dart-define=SUPABASE_ANON_KEY=...',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SupabaseInitializationErrorApp extends StatelessWidget {
+  const SupabaseInitializationErrorApp({required this.message, super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              'Gagal menginisialisasi Supabase:\n$message',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,104 @@
+// This is a basic Flutter widget test.
+//
+// To perform an interaction with a widget in your test, use the WidgetTester
+// utility in the flutter_test package. For example, you can send tap and scroll
+// gestures. You can also use WidgetTester to find child widgets in the widget
+// tree, read text, and verify that the values of widget properties are correct.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:kos_finder/auth_service.dart';
+import 'package:kos_finder/home_page.dart';
+import 'package:kos_finder/login_page.dart';
+import 'package:kos_finder/register_page.dart';
+
+void main() {
+  testWidgets('home page keeps the existing KosFinder content', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(home: HomePage(authService: _FakeAuthService())),
+    );
+
+    expect(find.text('KosFinder'), findsOneWidget);
+    expect(find.text('Temukan kos yang cocok untukmu'), findsOneWidget);
+  });
+
+  testWidgets('login rejects empty email and password', (
+    WidgetTester tester,
+  ) async {
+    final authService = _FakeAuthService();
+    await tester.pumpWidget(
+      MaterialApp(home: LoginPage(authService: authService)),
+    );
+
+    await tester.tap(find.byKey(const Key('login-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Email wajib diisi.'), findsOneWidget);
+    expect(find.text('Password wajib diisi.'), findsOneWidget);
+    expect(authService.signInCalls, 0);
+  });
+
+  testWidgets('register rejects empty fields', (WidgetTester tester) async {
+    final authService = _FakeAuthService();
+    await tester.pumpWidget(
+      MaterialApp(home: RegisterPage(authService: authService)),
+    );
+
+    await tester.tap(find.byKey(const Key('register-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Email wajib diisi.'), findsOneWidget);
+    expect(find.text('Password wajib diisi.'), findsOneWidget);
+    expect(find.text('Konfirmasi password wajib diisi.'), findsOneWidget);
+    expect(authService.signUpCalls, 0);
+  });
+
+  testWidgets('register rejects passwords that do not match', (
+    WidgetTester tester,
+  ) async {
+    final authService = _FakeAuthService();
+    await tester.pumpWidget(
+      MaterialApp(home: RegisterPage(authService: authService)),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('register-email')),
+      'learner@example.com',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register-password')),
+      'password123',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register-confirm-password')),
+      'different123',
+    );
+    await tester.tap(find.byKey(const Key('register-submit')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Konfirmasi password tidak cocok.'), findsOneWidget);
+    expect(authService.signUpCalls, 0);
+  });
+}
+
+class _FakeAuthService implements AuthService {
+  int signInCalls = 0;
+  int signUpCalls = 0;
+
+  @override
+  Future<void> signIn({required String email, required String password}) async {
+    signInCalls++;
+  }
+
+  @override
+  Future<bool> signUp({required String email, required String password}) async {
+    signUpCalls++;
+    return true;
+  }
+
+  @override
+  Future<void> signOut() async {}
+}
